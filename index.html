@@ -1,0 +1,508 @@
+﻿<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chess Timer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&amp;family=Space+Grotesk:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Space Grotesk', sans-serif; }
+    .timer-display { font-family: 'Orbitron', monospace; }
+    
+    @keyframes pulse-active {
+      0%, 100% { box-shadow: 0 0 20px rgba(34, 197, 94, 0.4); }
+      50% { box-shadow: 0 0 40px rgba(34, 197, 94, 0.7); }
+    }
+    
+    .player-active { animation: pulse-active 1.5s ease-in-out infinite; }
+    
+    @keyframes time-warning {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    
+    .time-critical { animation: time-warning 0.5s ease-in-out infinite; }
+    
+    .btn-press {
+      transition: all 0.1s ease;
+    }
+    .btn-press:active {
+      transform: scale(0.97);
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full">
+  <div id="app" class="h-full w-full bg-slate-900 flex flex-col overflow-auto">
+   <!-- Setup Screen -->
+   <div id="setup-screen" class="flex-1 flex flex-col items-center justify-center p-6">
+    <div class="text-center mb-8">
+     <div class="inline-block text-sm font-extrabold tracking-wide text-amber-300 bg-amber-500/15 border border-amber-400/30 px-4 py-2 rounded-xl shadow-sm shadow-amber-500/20 mb-4">HJ Automation by Hamza Jadoon</div>
+     <h1 class="text-4xl font-bold text-white mb-2">Chess Timer</h1>
+     <p class="text-slate-400">Set your time controls</p>
+    </div>
+    <div class="w-full max-w-md space-y-6">
+     <!-- Preset Times -->
+     <div class="bg-slate-800 rounded-2xl p-6">
+      <h2 class="text-white font-semibold mb-4">Quick Presets</h2>
+      <div class="grid grid-cols-3 gap-3">
+       <button onclick="setPreset(1, 0)" class="btn-press bg-amber-600 hover:bg-amber-500 text-white py-3 px-4 rounded-xl font-medium transition-colors"> 1 min </button> <button onclick="setPreset(3, 0)" class="btn-press bg-amber-600 hover:bg-amber-500 text-white py-3 px-4 rounded-xl font-medium transition-colors"> 3 min </button> <button onclick="setPreset(5, 0)" class="btn-press bg-amber-600 hover:bg-amber-500 text-white py-3 px-4 rounded-xl font-medium transition-colors"> 5 min </button> <button onclick="setPreset(10, 0)" class="btn-press bg-emerald-600 hover:bg-emerald-500 text-white py-3 px-4 rounded-xl font-medium transition-colors"> 10 min </button> <button onclick="setPreset(15, 10)" class="btn-press bg-emerald-600 hover:bg-emerald-500 text-white py-3 px-4 rounded-xl font-medium transition-colors"> 15|10 </button> <button onclick="setPreset(30, 0)" class="btn-press bg-emerald-600 hover:bg-emerald-500 text-white py-3 px-4 rounded-xl font-medium transition-colors"> 30 min </button>
+      </div>
+     </div><!-- Custom Time -->
+     <div class="bg-slate-800 rounded-2xl p-6">
+      <h2 class="text-white font-semibold mb-4">Custom Time</h2>
+      <div class="space-y-4">
+       <div>
+        <label class="text-slate-400 text-sm block mb-2">Minutes per player</label> <input type="number" id="custom-minutes" min="1" max="180" value="10" class="w-full bg-slate-700 text-white text-xl font-bold text-center py-3 rounded-xl border-2 border-slate-600 focus:border-amber-500 focus:outline-none">
+       </div>
+       <div>
+        <label class="text-slate-400 text-sm block mb-2">Increment (seconds per move)</label> <input type="number" id="custom-increment" min="0" max="60" value="0" class="w-full bg-slate-700 text-white text-xl font-bold text-center py-3 rounded-xl border-2 border-slate-600 focus:border-amber-500 focus:outline-none">
+       </div>
+      </div>
+     </div><!-- Start Button --> <button onclick="startGame()" class="btn-press w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white text-xl font-bold py-4 rounded-2xl shadow-lg shadow-green-500/30 transition-all"> Start Game ></button>
+    </div>
+   </div><!-- Game Screen -->
+   <div id="game-screen" class="hidden flex-1 flex flex-col">
+    <!-- Player 2 (Top - Black) --> <button id="player2-zone" onclick="switchPlayer(2)" class="btn-press flex-1 flex flex-col items-center justify-center p-6 bg-slate-800 transition-all cursor-pointer relative">
+     <div class="absolute top-4 left-4 flex items-center gap-2">
+      <span class="text-3xl">B</span> <span id="player2-label" class="text-slate-300 text-lg font-medium">Black</span>
+     </div>
+     <div id="player2-time" class="timer-display text-6xl md:text-8xl font-bold text-white tracking-wider">
+      10:00
+     </div>
+     <div id="player2-moves" class="text-slate-500 mt-2">
+      Moves: 0
+     </div></button> <!-- Center Controls -->
+    <div class="bg-slate-900 py-4 px-6 flex items-center justify-center gap-4 border-y-2 border-slate-700">
+     <button onclick="pauseGame()" id="pause-btn" class="btn-press bg-amber-600 hover:bg-amber-500 text-white px-6 py-3 rounded-xl font-semibold flex items-center gap-2 transition-colors"> <span id="pause-icon">||</span> <span id="pause-text">Pause</span> </button>
+     <button onclick="toggleSound()" id="sound-btn" class="btn-press bg-slate-700 hover:bg-slate-600 text-white px-6 py-3 rounded-xl font-semibold flex items-center gap-2 transition-colors"> <span id="sound-icon">SND</span> <span id="sound-text">On</span> </button>
+     <button onclick="resetGame()" class="btn-press bg-slate-700 hover:bg-slate-600 text-white px-6 py-3 rounded-xl font-semibold flex items-center gap-2 transition-colors"> Reset </button>
+     <button onclick="goToSetup()" class="btn-press bg-slate-700 hover:bg-slate-600 text-white px-6 py-3 rounded-xl font-semibold flex items-center gap-2 transition-colors"> Settings </button>
+    </div><!-- Player 1 (Bottom - White) --> <button id="player1-zone" onclick="switchPlayer(1)" class="btn-press flex-1 flex flex-col items-center justify-center p-6 bg-slate-100 transition-all cursor-pointer relative">
+     <div class="absolute top-4 left-4 flex items-center gap-2">
+      <span class="text-3xl">W</span> <span id="player1-label" class="text-slate-700 text-lg font-medium">White</span>
+     </div>
+     <div id="player1-time" class="timer-display text-6xl md:text-8xl font-bold text-slate-800 tracking-wider">
+      10:00
+     </div>
+     <div id="player1-moves" class="text-slate-500 mt-2">
+      Moves: 0
+     </div></button>
+   </div><!-- Game Over Overlay -->
+   <div id="game-over" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+    <div class="bg-slate-800 rounded-3xl p-8 text-center max-w-sm mx-4">
+     <div class="text-6xl mb-4">TIME</div>
+     <h2 class="text-3xl font-bold text-white mb-2">Time's Up!</h2>
+     <p id="winner-text" class="text-xl text-amber-400 mb-6">White wins!</p>
+     <div class="space-y-3">
+      <button onclick="resetGame()" class="btn-press w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl font-semibold transition-colors"> Play Again </button> <button onclick="goToSetup()" class="btn-press w-full bg-slate-700 hover:bg-slate-600 text-white py-3 rounded-xl font-semibold transition-colors"> Settings </button>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    // Default configuration
+    const defaultConfig = {
+      player_one_name: 'White',
+      player_two_name: 'Black',
+      background_color: '#0f172a',
+      surface_color: '#1e293b',
+      text_color: '#ffffff',
+      primary_action_color: '#16a34a',
+      secondary_action_color: '#d97706'
+    };
+
+    let config = { ...defaultConfig };
+
+    // Game state
+    let gameState = {
+      player1Time: 600000, // milliseconds
+      player2Time: 600000,
+      player1Moves: 0,
+      player2Moves: 0,
+      activePlayer: 0, // 0 = not started, 1 = player1, 2 = player2
+      isPaused: true,
+      isGameOver: false,
+      increment: 0, // seconds
+      initialTime: 600000
+    };
+
+    let timerInterval = null;
+    let audioContext = null;
+    let audioUnlocked = false;
+    let soundEnabled = true;
+    let lastTickSecond = null;
+    let lowTimeAlertedPlayer1 = false;
+    let lowTimeAlertedPlayer2 = false;
+
+    // SDK initialization
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (newConfig) => {
+          config = { ...defaultConfig, ...newConfig };
+          updateUI();
+        },
+        mapToCapabilities: (cfg) => ({
+          recolorables: [
+            {
+              get: () => cfg.background_color || defaultConfig.background_color,
+              set: (v) => { cfg.background_color = v; window.elementSdk.setConfig({ background_color: v }); }
+            },
+            {
+              get: () => cfg.surface_color || defaultConfig.surface_color,
+              set: (v) => { cfg.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }
+            },
+            {
+              get: () => cfg.text_color || defaultConfig.text_color,
+              set: (v) => { cfg.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+            },
+            {
+              get: () => cfg.primary_action_color || defaultConfig.primary_action_color,
+              set: (v) => { cfg.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); }
+            },
+            {
+              get: () => cfg.secondary_action_color || defaultConfig.secondary_action_color,
+              set: (v) => { cfg.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); }
+            }
+          ],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (cfg) => new Map([
+          ['player_one_name', cfg.player_one_name || defaultConfig.player_one_name],
+          ['player_two_name', cfg.player_two_name || defaultConfig.player_two_name]
+        ])
+      });
+    }
+
+    function updateUI() {
+      // Update player names
+      document.getElementById('player1-label').textContent = config.player_one_name || defaultConfig.player_one_name;
+      document.getElementById('player2-label').textContent = config.player_two_name || defaultConfig.player_two_name;
+      
+      // Update colors
+      const app = document.getElementById('app');
+      app.style.backgroundColor = config.background_color || defaultConfig.background_color;
+      
+      document.getElementById('player2-zone').style.backgroundColor = config.surface_color || defaultConfig.surface_color;
+      
+      // Update time displays
+      updateTimeDisplay();
+      updateSoundButton();
+    }
+
+    function ensureAudioReady() {
+      if (!soundEnabled) return false;
+      if (!audioContext) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+        audioContext = new AudioCtx();
+      }
+      if (audioContext.state === 'suspended') {
+        audioContext.resume();
+      }
+      audioUnlocked = true;
+      return true;
+    }
+    function playTone(freq, duration, type = 'sine', volume = 0.03) {
+      if (!soundEnabled || !audioUnlocked || !audioContext) return;
+      const now = audioContext.currentTime;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(now);
+      oscillator.stop(now + duration);
+    }
+    function playMoveSound() {
+      playTone(780, 0.06, 'triangle', 0.035);
+      setTimeout(() => playTone(980, 0.05, 'triangle', 0.03), 30);
+    }
+    function playStartSound() {
+      playTone(523, 0.07, 'sine', 0.025);
+      setTimeout(() => playTone(659, 0.08, 'sine', 0.025), 70);
+    }
+    function playPauseResumeSound(isPaused) {
+      if (isPaused) {
+        playTone(350, 0.08, 'square', 0.02);
+      } else {
+        playTone(420, 0.05, 'square', 0.02);
+        setTimeout(() => playTone(520, 0.06, 'square', 0.02), 45);
+      }
+    }
+    function playTickSound() {
+      playTone(1200, 0.02, 'square', 0.01);
+    }
+    function playLowTimeAlert() {
+      playTone(880, 0.07, 'sawtooth', 0.03);
+      setTimeout(() => playTone(880, 0.07, 'sawtooth', 0.03), 110);
+    }
+    function playGameOverSound() {
+      playTone(330, 0.12, 'triangle', 0.03);
+      setTimeout(() => playTone(220, 0.18, 'triangle', 0.03), 140);
+    }
+    function checkTickAndAlerts() {
+      if (gameState.isPaused || gameState.isGameOver || gameState.activePlayer === 0) return;
+      const activeTime = gameState.activePlayer === 1 ? gameState.player1Time : gameState.player2Time;
+      const secondNow = Math.ceil(activeTime / 1000);
+      if (secondNow !== lastTickSecond) {
+        lastTickSecond = secondNow;
+        if (activeTime > 0 && activeTime <= 10000) {
+          // In the final 10 seconds, use alert-style beeps instead of the normal tick.
+          playLowTimeAlert();
+        } else {
+          playTickSound();
+        }
+      }
+    }
+    function updateSoundButton() {
+      const soundIcon = document.getElementById('sound-icon');
+      const soundText = document.getElementById('sound-text');
+      if (!soundIcon || !soundText) return;
+      soundIcon.textContent = 'SND';
+      soundText.textContent = soundEnabled ? 'On' : 'Off';
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      if (soundEnabled) {
+        ensureAudioReady();
+        playTone(740, 0.06, 'triangle', 0.03);
+      }
+      updateSoundButton();
+    }
+    function formatTime(ms) {
+      if (ms <= 0) return '0:00';
+      const totalSeconds = Math.floor(ms / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+    }
+
+    function updateTimeDisplay() {
+      const player1TimeEl = document.getElementById('player1-time');
+      const player2TimeEl = document.getElementById('player2-time');
+      
+      player1TimeEl.textContent = formatTime(gameState.player1Time);
+      player2TimeEl.textContent = formatTime(gameState.player2Time);
+      
+      // Update move counts
+      document.getElementById('player1-moves').textContent = `Moves: ${gameState.player1Moves}`;
+      document.getElementById('player2-moves').textContent = `Moves: ${gameState.player2Moves}`;
+      
+      // Critical time warning (under 30 seconds)
+      player1TimeEl.classList.toggle('time-critical', gameState.player1Time < 30000 && gameState.player1Time > 0);
+      player2TimeEl.classList.toggle('time-critical', gameState.player2Time < 30000 && gameState.player2Time > 0);
+      
+      // Color for critical time
+      if (gameState.player1Time < 30000) {
+        player1TimeEl.style.color = '#ef4444';
+      } else {
+        player1TimeEl.style.color = '';
+      }
+      
+      if (gameState.player2Time < 30000) {
+        player2TimeEl.style.color = '#ef4444';
+      } else {
+        player2TimeEl.style.color = '';
+      }
+      
+      // Active player highlighting
+      const player1Zone = document.getElementById('player1-zone');
+      const player2Zone = document.getElementById('player2-zone');
+      
+      player1Zone.classList.toggle('player-active', gameState.activePlayer === 1 && !gameState.isPaused);
+      player2Zone.classList.toggle('player-active', gameState.activePlayer === 2 && !gameState.isPaused);
+    }
+
+    function setPreset(minutes, increment) {
+      document.getElementById('custom-minutes').value = minutes;
+      document.getElementById('custom-increment').value = increment;
+    }
+
+    function startGame() {
+      ensureAudioReady();
+      const minutes = parseInt(document.getElementById('custom-minutes').value) || 10;
+      const increment = parseInt(document.getElementById('custom-increment').value) || 0;
+      
+      const timeMs = minutes * 60 * 1000;
+      
+      gameState = {
+        player1Time: timeMs,
+        player2Time: timeMs,
+        player1Moves: 0,
+        player2Moves: 0,
+        activePlayer: 0,
+        isPaused: true,
+        isGameOver: false,
+        increment: increment * 1000,
+        initialTime: timeMs
+      };
+
+      lastTickSecond = null;
+      lowTimeAlertedPlayer1 = false;
+      lowTimeAlertedPlayer2 = false;
+      
+      document.getElementById('setup-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.remove('hidden');
+      document.getElementById('game-over').classList.add('hidden');
+      
+      updateTimeDisplay();
+      updatePauseButton();
+    }
+
+    function switchPlayer(player) {
+      ensureAudioReady();
+      if (gameState.isGameOver) return;
+      
+      // First click starts the game
+      if (gameState.activePlayer === 0) {
+        gameState.activePlayer = player === 1 ? 2 : 1;
+        gameState.isPaused = false;
+        startTimer();
+        playStartSound();
+        updateTimeDisplay();
+        updatePauseButton();
+        return;
+      }
+      
+      // Can only switch if it's your turn and game is running
+      if (gameState.isPaused) return;
+      if (gameState.activePlayer !== player) return;
+      
+      // Add increment to current player
+      if (gameState.activePlayer === 1) {
+        gameState.player1Time += gameState.increment;
+        gameState.player1Moves++;
+      } else {
+        gameState.player2Time += gameState.increment;
+        gameState.player2Moves++;
+      }
+      
+      // Switch active player
+      gameState.activePlayer = gameState.activePlayer === 1 ? 2 : 1;
+      lastTickSecond = null;
+      playMoveSound();
+      updateTimeDisplay();
+    }
+
+    function startTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      
+      let lastTime = Date.now();
+      
+      timerInterval = setInterval(() => {
+        if (gameState.isPaused || gameState.isGameOver) return;
+        
+        const now = Date.now();
+        const delta = now - lastTime;
+        lastTime = now;
+        
+        if (gameState.activePlayer === 1) {
+          gameState.player1Time -= delta;
+          if (gameState.player1Time <= 0) {
+            gameState.player1Time = 0;
+            endGame(2);
+          }
+        } else if (gameState.activePlayer === 2) {
+          gameState.player2Time -= delta;
+          if (gameState.player2Time <= 0) {
+            gameState.player2Time = 0;
+            endGame(1);
+          }
+        }
+        
+        updateTimeDisplay();
+        checkTickAndAlerts();
+      }, 100);
+    }
+
+    function pauseGame() {
+      ensureAudioReady();
+      if (gameState.isGameOver || gameState.activePlayer === 0) return;
+      
+      gameState.isPaused = !gameState.isPaused;
+      
+      if (!gameState.isPaused) {
+        startTimer();
+      }
+
+      playPauseResumeSound(gameState.isPaused);
+      
+      updateTimeDisplay();
+      updatePauseButton();
+    }
+
+    function updatePauseButton() {
+      const pauseIcon = document.getElementById('pause-icon');
+      const pauseText = document.getElementById('pause-text');
+      
+      if (gameState.isPaused) {
+        pauseIcon.textContent = '>';
+        pauseText.textContent = 'Resume';
+      } else {
+        pauseIcon.textContent = '||';
+        pauseText.textContent = 'Pause';
+      }
+    }
+
+    function resetGame() {
+      if (timerInterval) clearInterval(timerInterval);
+      
+      gameState.player1Time = gameState.initialTime;
+      gameState.player2Time = gameState.initialTime;
+      gameState.player1Moves = 0;
+      gameState.player2Moves = 0;
+      gameState.activePlayer = 0;
+      gameState.isPaused = true;
+      gameState.isGameOver = false;
+      lastTickSecond = null;
+      lowTimeAlertedPlayer1 = false;
+      lowTimeAlertedPlayer2 = false;
+      
+      document.getElementById('game-over').classList.add('hidden');
+      updateTimeDisplay();
+      updatePauseButton();
+    }
+
+    function goToSetup() {
+      if (timerInterval) clearInterval(timerInterval);
+      lastTickSecond = null;
+      
+      document.getElementById('setup-screen').classList.remove('hidden');
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('game-over').classList.add('hidden');
+    }
+
+    function endGame(winner) {
+      ensureAudioReady();
+      gameState.isGameOver = true;
+      gameState.isPaused = true;
+      
+      if (timerInterval) clearInterval(timerInterval);
+      
+      const winnerName = winner === 1 
+        ? (config.player_one_name || defaultConfig.player_one_name)
+        : (config.player_two_name || defaultConfig.player_two_name);
+      
+      document.getElementById('winner-text').textContent = `${winnerName} wins on time!`;
+      document.getElementById('game-over').classList.remove('hidden');
+      playGameOverSound();
+    }
+
+    // Initial UI update
+    updateUI();
+  </script>
+</body>
+</html>
+
